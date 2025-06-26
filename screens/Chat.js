@@ -1,3 +1,4 @@
+// screens/Chat.js
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
@@ -8,204 +9,255 @@ import {
   Platform,
   StyleSheet,
   Text,
-  Keyboard, // Importado para listeners del teclado
-  TouchableWithoutFeedback, // Importado para cerrar el teclado al tocar fuera
+  Keyboard,
+  ActivityIndicator,
+  Alert
 } from 'react-native';
-// Importamos useSafeAreaInsets para obtener los paddings del área segura
 import { SafeAreaView, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import ChatMessage from '../components/ChatMessage'; // Asegúrate de que esta ruta sea correcta
-import { enviarMensaje } from '../services/openRouterService'; // Asegúrate de que esta ruta sea correcta
-import { guardarChat, cargarChat } from '../utils/storage'; // Asegúrate de que esta ruta sea correcta
+import ChatMessage from '../components/ChatMessage';
+import { enviarMensaje } from '../services/openRouterService';
+import { enviarMensajeDialogflow, initDialogflow } from '../services/dialogflowService';
+import { guardarChat, cargarChat } from '../utils/storage';
+import NetInfo from '@react-native-community/netinfo';
 
 export default function Chat({ route }) {
-  const { chatId } = route.params;
+  const { chatId, modelType } = route.params;
   const [mensaje, setMensaje] = useState('');
   const [mensajes, setMensajes] = useState([]);
+  const [isOnline, setIsOnline] = useState(true);
+  const [isProcessing, setIsProcessing] = useState(false);
   const flatRef = useRef();
-  // Obtiene los insets (rellenos) de las áreas seguras del dispositivo
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
-    // Carga los mensajes del chat al iniciar
-    cargarChat(chatId).then(loadedMessages => {
+    // Cargar mensajes y configurar
+    const initChat = async () => {
+      const loadedMessages = await cargarChat(chatId);
+      
       if (loadedMessages && loadedMessages.length > 0) {
         setMensajes(loadedMessages);
       } else {
-        // Si no hay mensajes cargados, inicializa con un mensaje de bienvenida de la IA
+        // Mensaje inicial con tipo de modelo
         setMensajes([
-          { role: 'assistant', content: 'Soy tu abogado ecuatoriano experto. ¿En qué asunto legal puedo asistirte hoy?' }
+          { 
+            role: 'assistant', 
+            content: modelType === 'online' 
+              ? 'Soy tu abogado ecuatoriano experto. ¿En qué asunto legal puedo asistirte hoy?' 
+              : 'Asistente legal en modo offline. ¿Cómo puedo ayudarte?',
+            modelType
+          }
         ]);
       }
-    });
+      
+      // Inicializar Dialogflow solo si es necesario
+      if (modelType === 'offline') {
+        initDialogflow();
+      }
+    };
+    
+    initChat();
 
-    // Añade listeners para el teclado para forzar el scroll al final
-    // cuando el teclado aparece o desaparece.
+    // Configurar listeners
     const keyboardDidShowListener = Keyboard.addListener('keyboardDidShow', () => {
-      if (flatRef.current) {
-        flatRef.current.scrollToEnd({ animated: true });
-      }
+      flatRef.current?.scrollToEnd({ animated: true });
     });
+    
     const keyboardDidHideListener = Keyboard.addListener('keyboardDidHide', () => {
-      if (flatRef.current) {
-        flatRef.current.scrollToEnd({ animated: true });
-      }
+      flatRef.current?.scrollToEnd({ animated: true });
+    });
+    
+    const unsubscribeNetInfo = NetInfo.addEventListener(state => {
+      setIsOnline(state.isConnected);
     });
 
-    // Limpia los listeners cuando el componente se desmonta
     return () => {
       keyboardDidShowListener.remove();
       keyboardDidHideListener.remove();
+      unsubscribeNetInfo();
     };
-  }, [chatId]); // Dependencia chatId para recargar si el chat cambia
+  }, [chatId, modelType]);
 
-  // Desplaza la FlatList al final cada vez que los mensajes cambian
   useEffect(() => {
     if (flatRef.current) {
       flatRef.current.scrollToEnd({ animated: true });
     }
   }, [mensajes]);
 
-
   const handleEnviar = async () => {
     if (!mensaje.trim()) return;
 
-    const nuevoMensaje = { role: 'user', content: mensaje };
+    const nuevoMensaje = { 
+      role: 'user', 
+      content: mensaje,
+      modelType // Guardar tipo de modelo en el mensaje
+    };
+    
     const nuevoHistorial = [...mensajes, nuevoMensaje];
-    setMensajes(nuevoHistorial); // Actualiza la UI inmediatamente con el mensaje del usuario
-    setMensaje(''); // Limpia el campo de entrada
+    setMensajes(nuevoHistorial);
+    setMensaje('');
+    setIsProcessing(true);
 
     try {
-      const respuestaIA = await enviarMensaje([
-        { role: 'system', content: 'Eres un abogado ecuatoriano experto en leyes ecuatorianas. Responde de forma clara, concisa y confiable, siempre desde la perspectiva legal ecuatoriana.' },
-        ...nuevoHistorial
-      ]);
+      let respuestaIA;
+      
+      if (modelType === 'online' && isOnline) {
+        // Modo online con conexión
+        respuestaIA = await enviarMensaje([
+          { role: 'system', content: 'Eres un abogado ecuatoriano experto en leyes ecuatorianas. Responde de forma clara, concisa y confiable, siempre desde la perspectiva legal ecuatoriana.' },
+          ...nuevoHistorial
+        ]);
+      } else {
+        // Modo offline o sin conexión en modo online
+        respuestaIA = await enviarMensajeDialogflow(mensaje);
+      }
 
-      const finalMensajes = [...nuevoHistorial, { role: 'assistant', content: respuestaIA }];
-      setMensajes(finalMensajes); // Actualiza la UI con la respuesta de la IA
-
-      // Genera un título para el chat (primeras 30 caracteres)
+      const finalMensajes = [
+        ...nuevoHistorial, 
+        { 
+          role: 'assistant', 
+          content: respuestaIA,
+          modelType // Guardar tipo de modelo en la respuesta
+        }
+      ];
+      
+      setMensajes(finalMensajes);
       const titulo = nuevoMensaje.content.slice(0, 30) + (nuevoMensaje.content.length > 30 ? '...' : '');
-      // Guarda el chat actualizado
-      guardarChat(chatId, titulo, finalMensajes);
+      
+      // Guardar chat con tipo de modelo
+      guardarChat(chatId, titulo, finalMensajes, modelType);
 
     } catch (error) {
       console.error('Error al enviar mensaje:', error);
       const errorMessage = "Lo siento, ha ocurrido un error al procesar tu solicitud. Por favor, inténtalo de nuevo más tarde.";
-      setMensajes([...nuevoHistorial, { role: 'assistant', content: errorMessage }]);
+      setMensajes([
+        ...nuevoHistorial, 
+        { 
+          role: 'assistant', 
+          content: errorMessage,
+          modelType
+        }
+      ]);
+    } finally {
+      setIsProcessing(false);
     }
   };
 
-  // Reemplaza el return completo de Chat.js con este código:
-return (
-  <SafeAreaProvider>
-    <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        style={styles.container}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
-      >
-        {/* Contenedor principal para mensajes */}
-        <View style={styles.messagesContainer}>
-          <FlatList
-            ref={flatRef}
-            data={mensajes}
-            keyExtractor={(_, i) => i.toString()}
-            renderItem={({ item }) => (
-              <ChatMessage message={item.content} sender={item.role === 'user' ? 'user' : 'bot'} />
-            )}
-            contentContainerStyle={styles.chatContainer}
-            inverted={false}
-            onContentSizeChange={() => flatRef.current?.scrollToEnd({ animated: true })}
-            onLayout={() => flatRef.current?.scrollToEnd({ animated: true })}
-          />
-        </View>
-
-        {/* Fila de entrada de texto (DEBE estar FUERA del contenedor de mensajes) */}
+  return (
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.safeArea}>
         <View style={[
-          styles.inputRow,
-          { paddingBottom: 10 + insets.bottom }
+          styles.modeIndicator, 
+          modelType === 'online' ? styles.onlineIndicator : styles.offlineIndicator
         ]}>
-          <TextInput
-            value={mensaje}
-            onChangeText={setMensaje}
-            placeholder="Escribe tu consulta legal..."
-            placeholderTextColor={Colors.textSecondary}
-            style={styles.input}
-            multiline={true}
-            minHeight={45}
-            maxHeight={120}
-          />
-          <TouchableOpacity
-            style={styles.sendButton}
-            onPress={handleEnviar}
-            disabled={!mensaje.trim()}
-          >
-            <Text style={styles.sendButtonText}>Enviar</Text>
-          </TouchableOpacity>
+          <Text style={styles.modeText}>
+            {modelType === 'online' ? 'MODO ONLINE' : 'MODO OFFLINE (DIALOGFLOW)'}
+          </Text>
+          {!isOnline && modelType === 'online' && (
+            <Text style={styles.warningText}>⚠️ Sin conexión a internet</Text>
+          )}
         </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
-  </SafeAreaProvider>
-);
+        
+        <KeyboardAvoidingView
+          style={styles.container}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 35}
+        >
+          <View style={styles.messagesContainer}>
+            <FlatList
+              ref={flatRef}
+              data={mensajes}
+              keyExtractor={(_, i) => i.toString()}
+              renderItem={({ item }) => (
+                <ChatMessage 
+                  message={item.content} 
+                  sender={item.role} 
+                  mode={item.modelType || modelType} // Usar modelType del mensaje o del chat
+                />
+              )}
+              contentContainerStyle={styles.chatContainer}
+              inverted={false}
+              onContentSizeChange={() => flatRef.current?.scrollToEnd({ animated: true })}
+              onLayout={() => flatRef.current?.scrollToEnd({ animated: true })}
+            />
+          </View>
+
+          <View style={[styles.inputRow, { paddingBottom: 10 + insets.bottom }]}>
+            <TextInput
+              value={mensaje}
+              onChangeText={setMensaje}
+              placeholder="Escribe tu consulta legal..."
+              placeholderTextColor={Colors.textSecondary}
+              style={styles.input}
+              multiline={true}
+              minHeight={45}
+              maxHeight={120}
+              editable={!isProcessing}
+            />
+            
+            {isProcessing ? (
+              <ActivityIndicator size="small" color={Colors.accentBlue} style={styles.loadingIndicator} />
+            ) : (
+              <TouchableOpacity
+                style={styles.sendButton}
+                onPress={handleEnviar}
+                disabled={!mensaje.trim()}
+              >
+                <Text style={styles.sendButtonText}>Enviar</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
 }
 
-// Colores definidos para reutilizar y mantener la consistencia
 const Colors = {
-  primaryDark: '#1A202C', // Gris oscuro casi negro para fondos
-  accentBlue: '#4A90E2', // Azul primario para botones/acentos
-  lightBlue: '#63B3ED', // Azul claro para acentos sutiles
-  userMessageBg: '#E2E8F0', // Fondo gris claro para mensajes del usuario
-  botMessageBg: '#2D3748', // Fondo gris oscuro sutil para mensajes de la IA
-  textPrimary: '#FFFFFF', // Texto blanco para fondos oscuros
-  textSecondary: '#A0AEC0', // Gris medio para texto secundario/placeholders
-  borderColor: '#CBD5E0', // Gris claro para bordes/separadores
+  primaryDark: '#1A202C',
+  accentBlue: '#4A90E2',
+  lightBlue: '#63B3ED',
+  userMessageBg: '#E2E8F0',
+  botMessageBg: '#2D3748',
+  textPrimary: '#FFFFFF',
+  textSecondary: '#A0AEC0',
+  borderColor: '#CBD5E0',
 };
 
 const styles = StyleSheet.create({
   safeArea: {
-    flex: 1, // Crucial para que ocupe toda el área segura
-    backgroundColor: Colors.primaryDark, // Fondo de la Safe Area
+    flex: 1,
+    backgroundColor: Colors.primaryDark,
   },
   container: {
-    flex: 1, // Asegura que KeyboardAvoidingView ocupe el espacio
-    backgroundColor: Colors.primaryDark, // Fondo consistente
-  },
-  touchableWrapper: {
-    flex: 1, // Permite que TouchableWithoutFeedback ocupe todo el espacio para detectar toques
-  },
-  inner: {
-    flex: 1, // Crucial: este View debe ocupar todo el espacio restante para que el flexbox funcione
-    paddingHorizontal: 15, // Padding lateral para todo el contenido
-    justifyContent: 'space-between', // Empuja el inputRow a la parte inferior y FlatList arriba
+    flex: 1,
+    backgroundColor: Colors.primaryDark,
   },
   messagesContainer: {
-    flex: 1, // Permite que el contenedor de mensajes ocupe el espacio restante
+    flex: 1,
   },
   chatContainer: {
-    flexGrow: 1,  // ¡IMPORTANTE! Habilita el scroll
+    flexGrow: 1,
     paddingVertical: 15,
   },
   inputRow: {
-    flexDirection: 'row', // Elementos en fila
-    alignItems: 'flex-end', // Alinea los elementos al final (útil para TextInput multilínea)
-    paddingTop: 10, // Padding superior dentro de la barra de entrada
-    paddingHorizontal: 10, // Padding horizontal dentro de la barra de entrada
-    backgroundColor: Colors.primaryDark, // Fondo de la barra de entrada
-    borderTopWidth: StyleSheet.hairlineWidth, // Línea superior muy fina
-    borderColor: Colors.borderColor, // Color de la línea superior
-    // paddingBottom se establece dinámicamente con insets.bottom en el componente
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    paddingTop: 10,
+    paddingHorizontal: 10,
+    backgroundColor: Colors.primaryDark,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.borderColor,
   },
   input: {
-    flex: 1, // Ocupa el espacio disponible en la fila
+    flex: 1,
     borderWidth: 1,
     borderColor: Colors.borderColor,
-    borderRadius: 25, // Bordes redondeados
+    borderRadius: 25,
     paddingHorizontal: 15,
     paddingVertical: 10,
-    backgroundColor: '#fff', // Fondo blanco del input
+    backgroundColor: '#fff',
     fontSize: 16,
-    color: Colors.primaryDark, // Color del texto de entrada
-    // Sombras para profundidad
+    color: Colors.primaryDark,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.20,
@@ -213,14 +265,13 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   sendButton: {
-    backgroundColor: Colors.accentBlue, // Color de acento
-    borderRadius: 25, // Bordes redondeados
+    backgroundColor: Colors.accentBlue,
+    borderRadius: 25,
     paddingVertical: 12,
     paddingHorizontal: 20,
-    marginLeft: 10, // Margen a la izquierda del input
+    marginLeft: 10,
     justifyContent: 'center',
     alignItems: 'center',
-    // Sombras para el botón
     shadowColor: Colors.accentBlue,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
@@ -228,8 +279,32 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   sendButtonText: {
-    color: Colors.textPrimary, // Texto blanco
+    color: Colors.textPrimary,
     fontSize: 16,
     fontWeight: 'bold',
+  },
+  modeIndicator: {
+    padding: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  onlineIndicator: {
+    backgroundColor: '#4CAF50',
+  },
+  offlineIndicator: {
+    backgroundColor: '#FF9800',
+  },
+  modeText: {
+    color: 'white',
+    fontWeight: 'bold',
+  },
+  loadingIndicator: {
+    marginLeft: 10,
+    padding: 10,
+  },
+  warningText: {
+    color: 'yellow',
+    fontSize: 12,
+    marginTop: 4,
   },
 });

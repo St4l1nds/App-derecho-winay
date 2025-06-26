@@ -12,54 +12,48 @@ import ChatListItem from '../components/ChatListItem'; // Asegúrate de que esta
 import { cargarListaChats } from '../utils/storage'; // Asegúrate de que esta ruta sea correcta
 import { useNavigation } from '@react-navigation/native';
 import { v4 as uuidv4 } from 'uuid'; // Asegúrate de que uuid esté instalado (npm install uuid)
+import { useRoute } from '@react-navigation/native';
 
 export default function Home() {
   const [chats, setChats] = useState([]);
   const navigation = useNavigation();
-  // Obtiene los insets (rellenos) de las áreas seguras del dispositivo
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
     const cargar = async () => {
       const data = await cargarListaChats();
-      // Asegúrate de que 'data' sea un array. Si es null/undefined, inicialízalo como vacío.
-      // Los más recientes primero
       setChats(data ? data.reverse() : []);
     };
-    // El listener 'focus' recarga la lista cada vez que se regresa a esta pantalla
+    
     const unsubscribe = navigation.addListener('focus', cargar);
     return unsubscribe;
   }, [navigation]);
 
   return (
-    // SafeAreaProvider debe envolver todo el componente raíz de tu aplicación (ej. en App.js)
     <SafeAreaProvider>
       <SafeAreaView style={styles.safeArea}>
-        {/* Encabezado de la pantalla */}
         <View style={styles.header}>
           <Text style={styles.headerTitle}>Tus Consultas Legales</Text>
         </View>
 
-        {/* Lista de chats */}
         <FlatList
           data={chats}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => (
             <ChatListItem
               title={item.title}
-              // Si tu objeto de chat guarda una fecha de creación, pásala aquí:
-              // date={item.createdAt}
-              onPress={() => navigation.navigate('Chat', { chatId: item.id })}
+              date={item.createdAt || item.updatedAt}
+              modelType={item.modelType} 
+              onPress={() => navigation.navigate('Chat', { 
+                chatId: item.id,
+                modelType: item.modelType || 'online' // Mantener el tipo de modelo
+              })}
             />
           )}
-          // Estilo para el contenedor de la lista, ajustando el padding inferior
           contentContainerStyle={[
             styles.chatListContent,
-            // Suma el padding inferior fijo y el inset inferior del área segura
-            // styles.chatListContent.paddingBottom es 80, que es suficiente espacio para el FAB
             { paddingBottom: styles.chatListContent.paddingBottom + insets.bottom }
           ]}
-          // Componente a mostrar cuando la lista está vacía
           ListEmptyComponent={() => (
             <View style={styles.emptyListContainer}>
               <Text style={styles.emptyListText}>Aún no tienes consultas.</Text>
@@ -68,14 +62,12 @@ export default function Home() {
           )}
         />
 
-        {/* Botón de "Nuevo Chat" flotante */}
         <TouchableOpacity
           style={[
             styles.newChatButton,
-            // Ajusta la posición 'bottom' del botón flotante sumando el inset inferior del área segura
-            { bottom: 20 + insets.bottom } // 20px de margen + el inset inferior
+            { bottom: 20 + insets.bottom }
           ]}
-          onPress={() => navigation.navigate('Chat', { chatId: uuidv4() })}
+          onPress={() => navigation.navigate('ModelSelection')} // Volver a selección de modelo
         >
           <Text style={styles.newChatButtonText}>+ Nuevo Chat</Text>
         </TouchableOpacity>
@@ -103,9 +95,10 @@ const styles = StyleSheet.create({
   header: {
     padding: 20,
     paddingBottom: 10,
-    backgroundColor: Colors.primaryDark, // Fondo del encabezado
+    backgroundColor: "#324a65", // Fondo del encabezado
     borderBottomWidth: StyleSheet.hairlineWidth, // Línea fina en la parte inferior
     borderColor: Colors.borderColor, // Color de la línea
+    marginBottom:20,
   },
   headerTitle: {
     fontSize: 26, // Tamaño de título prominente

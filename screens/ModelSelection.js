@@ -1,5 +1,4 @@
 // screens/ModelSelection.js
-// screens/ModelSelection.js
 import React from 'react';
 import { View, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -8,36 +7,35 @@ import { v4 as uuidv4 } from 'uuid';
 const ModelSelection = () => {
   const navigation = useNavigation();
 
-  const createNewChat = (modelType) => {
+  const createNewChat = (language) => {
     const newChatId = uuidv4();
-    navigation.navigate('Chat', { 
+    navigation.navigate('Chat', {
       chatId: newChatId,
-      modelType
+      modelType: 'online', // Usamos solo OpenRouter, así que es siempre online
+      language // 'es' para español, 'qu' para kichwa
     });
   };
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Selecciona un modo de operación</Text>
-      
-      <TouchableOpacity 
+      <Text style={styles.title}>Selecciona el idioma para tu consulta legal</Text>
+
+      <TouchableOpacity
         style={styles.button}
-        onPress={() => createNewChat('online')}
+        onPress={() => createNewChat('es')}
       >
-        <Text style={styles.buttonText}>Modelo Online (IA con Internet)</Text>
+        <Text style={styles.buttonText}>Español</Text>
       </TouchableOpacity>
-      
-      <TouchableOpacity 
+
+      <TouchableOpacity
         style={styles.button}
-        onPress={() => createNewChat('offline')}
+        onPress={() => createNewChat('qu')}
       >
-        <Text style={styles.buttonText}>Dialogflow (Offline)</Text>
+        <Text style={styles.buttonText}>Kichwa</Text>
       </TouchableOpacity>
     </View>
   );
 };
-
-// ... estilos existentes ...
 
 const styles = StyleSheet.create({
   container: {
@@ -51,6 +49,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
     color: 'white',
     marginBottom: 30,
+    textAlign: 'center',
   },
   button: {
     backgroundColor: '#4A90E2',
@@ -63,6 +62,7 @@ const styles = StyleSheet.create({
   buttonText: {
     color: 'white',
     fontSize: 16,
+    fontWeight: 'bold',
   },
 });
 

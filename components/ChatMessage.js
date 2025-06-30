@@ -1,6 +1,8 @@
-// components/ChatMessage.js
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import Markdown from 'react-native-markdown-display';
+import * as Clipboard from 'expo-clipboard';
+import { MaterialIcons } from '@expo/vector-icons';
 
 const Colors = {
   primaryDark: '#1A202C',
@@ -8,10 +10,15 @@ const Colors = {
   botMessageBg: '#2D3748',
   textPrimary: '#FFFFFF',
   textSecondary: '#A0AEC0',
+  copyIcon: '#94A3B8',
 };
 
 export default function ChatMessage({ message, sender }) {
   const isUser = sender === 'user';
+
+  const copiarAlPortapapeles = async () => {
+    await Clipboard.setStringAsync(message);
+  };
 
   return (
     <View style={[
@@ -22,12 +29,13 @@ export default function ChatMessage({ message, sender }) {
         styles.messageBubble,
         isUser ? styles.userMessageBubble : styles.botMessageBubble
       ]}>
-        <Text style={[
-          styles.messageText,
-          isUser ? styles.userMessageText : styles.botMessageText
-        ]}>
+        <Markdown style={isUser ? markdownUserStyles : markdownBotStyles}>
           {message}
-        </Text>
+        </Markdown>
+
+        <TouchableOpacity onPress={copiarAlPortapapeles} style={styles.copyButton}>
+          <MaterialIcons name="content-copy" size={16} color={Colors.copyIcon} />
+        </TouchableOpacity>
       </View>
     </View>
   );
@@ -51,11 +59,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 15,
     borderRadius: 18,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.18,
-    shadowRadius: 1.00,
-    elevation: 1,
+    position: 'relative',
   },
   userMessageBubble: {
     backgroundColor: Colors.userMessageBg,
@@ -65,14 +69,26 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.botMessageBg,
     borderBottomLeftRadius: 4,
   },
-  messageText: {
+  copyButton: {
+    position: 'absolute',
+    bottom: 6,
+    right: 8,
+    padding: 4,
+  },
+});
+
+const markdownUserStyles = {
+  body: {
+    color: Colors.primaryDark,
     fontSize: 15,
     lineHeight: 22,
   },
-  userMessageText: {
-    color: Colors.primaryDark,
-  },
-  botMessageText: {
+};
+
+const markdownBotStyles = {
+  body: {
     color: Colors.textPrimary,
+    fontSize: 15,
+    lineHeight: 22,
   },
-});
+};

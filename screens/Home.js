@@ -4,15 +4,17 @@ import {
   FlatList,
   StyleSheet,
   Text,
-  TouchableOpacity // Para el botón de nuevo chat
+  TouchableOpacity,
+  Image,
+  Dimensions,
+  StatusBar
 } from 'react-native';
-// Importamos useSafeAreaInsets para obtener los paddings del área segura
 import { SafeAreaView, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import ChatListItem from '../components/ChatListItem'; // Asegúrate de que esta ruta sea correcta
-import { cargarListaChats } from '../utils/storage'; // Asegúrate de que esta ruta sea correcta
+import ChatListItem from '../components/ChatListItem';
+import { cargarListaChats } from '../utils/storage';
 import { useNavigation } from '@react-navigation/native';
-import { v4 as uuidv4 } from 'uuid'; // Asegúrate de que uuid esté instalado (npm install uuid)
-import { useRoute } from '@react-navigation/native';
+
+const { width, height } = Dimensions.get('window');
 
 export default function Home() {
   const [chats, setChats] = useState([]);
@@ -24,7 +26,7 @@ export default function Home() {
       const data = await cargarListaChats();
       setChats(data ? data.reverse() : []);
     };
-    
+
     const unsubscribe = navigation.addListener('focus', cargar);
     return unsubscribe;
   }, [navigation]);
@@ -32,117 +34,184 @@ export default function Home() {
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.safeArea}>
+        <StatusBar barStyle="light-content" backgroundColor={Colors.card} />
+
+        {/* Encabezado con logo destacado */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Tus Consultas Legales</Text>
+          <View style={styles.iconWrapper}>
+            <Image
+              source={require('../assets/logo.png')}
+              style={styles.heroIcon}
+            />
+          </View>
+
+          <View style={styles.textContainer}>
+            <Text style={styles.headerTitle}>
+              Bienvenido <Text style={styles.emoji}>⚖️</Text>
+            </Text>
+            <Text style={styles.subTitle}>Tus consultas legales seguras y accesibles</Text>
+          </View>
         </View>
 
-        <FlatList
-          data={chats}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <ChatListItem
-              title={item.title}
-              date={item.createdAt || item.updatedAt}
-              modelType={item.modelType} 
-              onPress={() => navigation.navigate('Chat', { 
-                chatId: item.id,
-                modelType: item.modelType || 'online' // Mantener el tipo de modelo
-              })}
-            />
-          )}
-          contentContainerStyle={[
-            styles.chatListContent,
-            { paddingBottom: styles.chatListContent.paddingBottom + insets.bottom }
-          ]}
-          ListEmptyComponent={() => (
-            <View style={styles.emptyListContainer}>
-              <Text style={styles.emptyListText}>Aún no tienes consultas.</Text>
-              <Text style={styles.emptyListText}>¡Comienza una nueva para explorar!</Text>
-            </View>
-          )}
-        />
+        {/* Lista de chats */}
+        <View style={styles.body}>
+          <FlatList
+            data={chats}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item }) => (
+              <ChatListItem
+                title={item.title}
+                date={item.createdAt || item.updatedAt}
+                modelType={item.modelType}
+                onPress={() =>
+                  navigation.navigate('Chat', {
+                    chatId: item.id,
+                    modelType: item.modelType || 'online',
+                  })
+                }
+              />
+            )}
+            contentContainerStyle={
+              chats.length === 0
+                ? styles.emptyListContentCentered
+                : styles.chatListContent
+            }
+            ListEmptyComponent={() => (
+              <View style={styles.emptyListContainer}>
+                <Image
+                  source={require('../assets/empty.png')}
+                  style={styles.emptyImage}
+                />
+                <Text style={styles.emptyListText}>📭 No tienes chats aún</Text>
+                <Text style={styles.emptyHint}>¡Presiona el botón para iniciar una nueva conversación!</Text>
+              </View>
+            )}
+          />
+        </View>
 
+        {/* Botón flotante */}
         <TouchableOpacity
-          style={[
-            styles.newChatButton,
-            { bottom: 20 + insets.bottom }
-          ]}
-          onPress={() => navigation.navigate('ModelSelection')} // Volver a selección de modelo
+          style={[styles.floatingButton, { bottom: 25 + insets.bottom }]}
+          onPress={() => navigation.navigate('ModelSelection')}
         >
-          <Text style={styles.newChatButtonText}>+ Nuevo Chat</Text>
+          <Text style={styles.floatingButtonText}>➕ Nueva Consulta</Text>
         </TouchableOpacity>
       </SafeAreaView>
     </SafeAreaProvider>
   );
 }
 
-// Colores definidos para reutilizar y mantener la consistencia
 const Colors = {
-  primaryDark: '#1A202C', // Fondo principal
-  accentBlue: '#4A90E2', // Botones / Acentos
-  lightBlue: '#63B3ED', // Acentos claros
-  listItemBg: '#2D3748', // Fondo item de lista
-  textPrimary: '#FFFFFF', // Texto en fondos oscuros
-  textSecondary: '#A0AEC0', // Texto secundario / placeholder
-  borderColor: '#CBD5E0', // Bordes / Separadores
+  background: '#0F172A',
+  card: '#1E293B',
+  textPrimary: '#F8FAFC',
+  textSecondary: '#94A3B8',
+  accent: '#38BDF8',
+  softAccent: '#60A5FA',
+  border: '#334155',
+  white: '#FFFFFF',
 };
 
 const styles = StyleSheet.create({
   safeArea: {
-    flex: 1, // Crucial para que ocupe toda el área segura
-    backgroundColor: Colors.primaryDark, // Fondo de la Safe Area
+    flex: 1,
+    backgroundColor: Colors.background,
   },
   header: {
-    padding: 20,
-    paddingBottom: 10,
-    backgroundColor: "#324a65", // Fondo del encabezado
-    borderBottomWidth: StyleSheet.hairlineWidth, // Línea fina en la parte inferior
-    borderColor: Colors.borderColor, // Color de la línea
-    marginBottom:20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.card,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderColor: Colors.border,
+    overflow: 'visible',
+    position: 'relative',
   },
-  headerTitle: {
-    fontSize: 26, // Tamaño de título prominente
-    fontWeight: 'bold',
-    color: Colors.textPrimary, // Color del texto del título
-  },
-  chatListContent: {
-    paddingHorizontal: 15, // Padding lateral de la lista
-    paddingBottom: 80, // Espacio fijo para el botón flotante (su altura)
-    // REMOVED: flexGrow: 1, // ¡Eliminado para permitir el desplazamiento!
-    // Queremos que el contenido se desplace cuando excede la pantalla
-  },
-  emptyListContainer: {
-    flex: 1,
+  iconWrapper: {
+    width: 88,
+    height: 88,
+    marginRight: 16,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: 50, // Padding si la lista está vacía
+    overflow: 'visible',
+    position: 'relative',
+  },
+  heroIcon: {
+    width: 130,
+    height: 130,
+    position: 'absolute',
+    top: -20,
+    left: -20,
+    resizeMode: 'contain',
+  },
+  textContainer: {
+    flexShrink: 1,
+  },
+  headerTitle: {
+    fontSize: 26,
+    fontWeight: 'bold',
+    color: Colors.textPrimary,
+  },
+  emoji: {
+    fontSize: 26,
+  },
+  subTitle: {
+    fontSize: 15,
+    color: Colors.textSecondary,
+    marginTop: 4,
+  },
+  body: {
+    flex: 1,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+  },
+  chatListContent: {
+    paddingBottom: 120,
+  },
+  emptyListContentCentered: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingBottom: 120,
+  },
+  emptyListContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+  },
+  emptyImage: {
+    width: width * 0.7,
+    height: height * 0.35,
+    resizeMode: 'contain',
+    marginBottom: 20,
   },
   emptyListText: {
     fontSize: 18,
+    color: Colors.textPrimary,
+    fontWeight: '600',
+    marginBottom: 6,
+  },
+  emptyHint: {
+    fontSize: 14,
     color: Colors.textSecondary,
     textAlign: 'center',
-    marginBottom: 5,
   },
-  newChatButton: {
-    position: 'absolute', // Botón flotante
-    // bottom se establece dinámicamente en el componente
+  floatingButton: {
+    position: 'absolute',
     right: 20,
-    backgroundColor: Colors.accentBlue, // Color de acento
-    borderRadius: 30, // Mucho más redondeado (FAB)
-    paddingVertical: 15,
+    backgroundColor: Colors.accent,
+    borderRadius: 30,
+    paddingVertical: 14,
     paddingHorizontal: 25,
-    flexDirection: 'row',
-    alignItems: 'center',
-    // Sombras para darle elevación
-    shadowColor: Colors.accentBlue,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.30,
-    shadowRadius: 4.65,
-    elevation: 8,
+    shadowColor: Colors.accent,
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 6,
   },
-  newChatButtonText: {
-    color: Colors.textPrimary, // Texto blanco
-    fontSize: 18,
+  floatingButtonText: {
+    color: Colors.white,
+    fontSize: 16,
     fontWeight: 'bold',
   },
 });

@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   onlineIndicator: {
-    backgroundColor: '#4CAF50'
+    backgroundColor: '#60522d'
   },
   modeText: {
     color: 'white',

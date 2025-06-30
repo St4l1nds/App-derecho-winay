@@ -34,7 +34,7 @@ export default function Home() {
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.safeArea}>
-        <StatusBar barStyle="light-content" backgroundColor={Colors.card} />
+        <StatusBar barStyle="light-content" backgroundColor={'#1A202C'} />
 
         {/* Encabezado con logo destacado */}
         <View style={styles.header}>
@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.card,
+    backgroundColor: '#1A202C',
     paddingVertical: 16,
     paddingHorizontal: 16,
     borderBottomWidth: 1,

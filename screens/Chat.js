@@ -1,4 +1,4 @@
-// ✅ NUEVO Chat.js con idioma 'es' o 'qu' y sin Dialogflow
+// ✅ Chat.js limpio sin lógica innecesaria y con idioma persistente
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
@@ -16,13 +16,11 @@ import { SafeAreaView, SafeAreaProvider, useSafeAreaInsets } from 'react-native-
 import ChatMessage from '../components/ChatMessage';
 import { enviarMensaje } from '../services/openRouterService';
 import { guardarChat, cargarChat } from '../utils/storage';
-import NetInfo from '@react-native-community/netinfo';
 
 export default function Chat({ route }) {
-  const { chatId, modelType, language } = route.params;
+  const { chatId, language } = route.params;
   const [mensaje, setMensaje] = useState('');
   const [mensajes, setMensajes] = useState([]);
-  const [isOnline, setIsOnline] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
   const flatRef = useRef();
   const insets = useSafeAreaInsets();
@@ -30,7 +28,6 @@ export default function Chat({ route }) {
   useEffect(() => {
     const initChat = async () => {
       const loadedMessages = await cargarChat(chatId);
-
       if (loadedMessages && loadedMessages.length > 0) {
         setMensajes(loadedMessages);
       } else {
@@ -38,36 +35,24 @@ export default function Chat({ route }) {
           ? 'Kawsankichu. Ñukaka Ecuador llaqtap hukumanta yachachik kani. Kikillami riksishka yachayta rimari.'
           : 'Soy tu abogado ecuatoriano experto. ¿En qué asunto legal puedo asistirte hoy?';
 
-        setMensajes([
-          {
-            role: 'assistant',
-            content: bienvenida,
-            modelType
-          }
-        ]);
+        setMensajes([{ role: 'assistant', content: bienvenida }]);
       }
     };
 
     initChat();
 
-    const keyboardDidShowListener = Keyboard.addListener('keyboardDidShow', () => {
+    const show = Keyboard.addListener('keyboardDidShow', () => {
       flatRef.current?.scrollToEnd({ animated: true });
     });
-
-    const keyboardDidHideListener = Keyboard.addListener('keyboardDidHide', () => {
+    const hide = Keyboard.addListener('keyboardDidHide', () => {
       flatRef.current?.scrollToEnd({ animated: true });
-    });
-
-    const unsubscribeNetInfo = NetInfo.addEventListener(state => {
-      setIsOnline(state.isConnected);
     });
 
     return () => {
-      keyboardDidShowListener.remove();
-      keyboardDidHideListener.remove();
-      unsubscribeNetInfo();
+      show.remove();
+      hide.remove();
     };
-  }, [chatId, modelType]);
+  }, [chatId]);
 
   useEffect(() => {
     flatRef.current?.scrollToEnd({ animated: true });
@@ -78,46 +63,40 @@ export default function Chat({ route }) {
 
     const nuevoMensaje = {
       role: 'user',
-      content: mensaje,
-      modelType
+      content: mensaje
     };
 
-    const nuevoHistorial = [...mensajes, nuevoMensaje];
-    setMensajes(nuevoHistorial);
+    const historial = [...mensajes, nuevoMensaje];
+    setMensajes(historial);
     setMensaje('');
     setIsProcessing(true);
 
     try {
       const systemMessage = language === 'qu'
-  ? 'Ñukaka abogado kani runakuna llaqtap Ecuador hukumanta. Kikillami yachachik kani. Kay rimaykuna llapan kichwapi kanan. Imatak rimanki kastillapi, ñukaka kichwapi tantarikuni, ñukaka kichwapi killkakuni. ¡Ama kastillapi rimaychu! Siempre responde únicamente en kichwa ecuatoriano, no traduzcas ni escribas nada en español.'
-  : 'Eres un abogado ecuatoriano experto en leyes ecuatorianas. Responde de forma clara, concisa y confiable, siempre desde la perspectiva legal ecuatoriana.';
+        ? 'Ñukaka abogado kani runakuna llaqtap Ecuador hukumanta. Kikillami yachachik kani. Kay rimaykuna llapan kichwapi kanan. Imatak rimanki kastillapi, ñukaka kichwapi tantarikuni, ñukaka kichwapi killkakuni. ¡Ama kastillapi rimaychu! Siempre responde únicamente en kichwa ecuatoriano, no traduzcas ni escribas nada en español.'
+        : 'Eres un abogado ecuatoriano experto en leyes ecuatorianas. Responde de forma clara, concisa y confiable, siempre desde la perspectiva legal ecuatoriana.';
 
       const respuestaIA = await enviarMensaje([
         { role: 'system', content: systemMessage },
-        ...nuevoHistorial
+        ...historial
       ]);
 
       const finalMensajes = [
-        ...nuevoHistorial,
-        {
-          role: 'assistant',
-          content: respuestaIA,
-          modelType
-        }
+        ...historial,
+        { role: 'assistant', content: respuestaIA }
       ];
 
       setMensajes(finalMensajes);
+
       const titulo = nuevoMensaje.content.slice(0, 30) + (nuevoMensaje.content.length > 30 ? '...' : '');
-      guardarChat(chatId, titulo, finalMensajes, modelType);
+      guardarChat(chatId, titulo, finalMensajes, null); // modelType ya no se usa
     } catch (error) {
       console.error('Error al enviar mensaje:', error);
-      const errorMessage = "Lo siento, ha ocurrido un error al procesar tu solicitud. Por favor, inténtalo de nuevo más tarde.";
       setMensajes([
-        ...nuevoHistorial,
+        ...historial,
         {
           role: 'assistant',
-          content: errorMessage,
-          modelType
+          content: '❌ Ocurrió un error al procesar tu consulta. Intenta de nuevo más tarde.'
         }
       ]);
     } finally {
@@ -128,13 +107,10 @@ export default function Chat({ route }) {
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.safeArea}>
-        <View style={[styles.modeIndicator, styles.onlineIndicator]}>
-          <Text style={styles.modeText}>
-            {language === 'qu' ? 'KICHWA' : 'ESPAÑOL'}
+        <View style={styles.languageBanner}>
+          <Text style={styles.languageText}>
+            {language === 'qu' ? ' Idioma: Kichwa' : ' Idioma: Español'}
           </Text>
-          {!isOnline && (
-            <Text style={styles.warningText}>⚠️ Sin conexión a internet</Text>
-          )}
         </View>
 
         <KeyboardAvoidingView
@@ -151,11 +127,9 @@ export default function Chat({ route }) {
                 <ChatMessage
                   message={item.content}
                   sender={item.role}
-                  mode={item.modelType || modelType}
                 />
               )}
               contentContainerStyle={styles.chatContainer}
-              inverted={false}
               onContentSizeChange={() => flatRef.current?.scrollToEnd({ animated: true })}
               onLayout={() => flatRef.current?.scrollToEnd({ animated: true })}
             />
@@ -168,7 +142,7 @@ export default function Chat({ route }) {
               placeholder="Escribe tu consulta legal..."
               placeholderTextColor={Colors.textSecondary}
               style={styles.input}
-              multiline={true}
+              multiline
               minHeight={45}
               maxHeight={120}
               editable={!isProcessing}
@@ -194,13 +168,13 @@ export default function Chat({ route }) {
 
 const Colors = {
   primaryDark: '#1A202C',
-  accentBlue: '#4A90E2',
-  lightBlue: '#63B3ED',
+  accentBlue: '#3B82F6',
+  lightBlue: '#60A5FA',
   userMessageBg: '#E2E8F0',
   botMessageBg: '#2D3748',
   textPrimary: '#FFFFFF',
   textSecondary: '#A0AEC0',
-  borderColor: '#CBD5E0'
+  borderColor: '#334155'
 };
 
 const styles = StyleSheet.create({
@@ -212,12 +186,23 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.primaryDark
   },
+  languageBanner: {
+    padding: 10,
+    backgroundColor: '#684f29',
+    alignItems: 'center'
+  },
+  languageText: {
+    color: Colors.textPrimary,
+    fontWeight: '600',
+    fontSize: 14
+  },
   messagesContainer: {
     flex: 1
   },
   chatContainer: {
     flexGrow: 1,
-    paddingVertical: 15
+    paddingVertical: 15,
+    paddingHorizontal: 10
   },
   inputRow: {
     flexDirection: 'row',
@@ -263,25 +248,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold'
   },
-  modeIndicator: {
-    padding: 10,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  onlineIndicator: {
-    backgroundColor: '#60522d'
-  },
-  modeText: {
-    color: 'white',
-    fontWeight: 'bold'
-  },
   loadingIndicator: {
     marginLeft: 10,
     padding: 10
-  },
-  warningText: {
-    color: 'yellow',
-    fontSize: 12,
-    marginTop: 4
   }
 });

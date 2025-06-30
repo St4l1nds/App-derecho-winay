@@ -42,7 +42,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#1A202C',
+    backgroundColor: '#0F172A',
     padding: 20,
   },
   title: {

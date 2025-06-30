@@ -15,7 +15,23 @@ export default function App() {
     <SafeAreaProvider>
       <NavigationContainer>
         <Stack.Navigator initialRouteName="Home">
-          <Stack.Screen name="ModelSelection" component={ModelSelection} options={{ title: 'Modo de Operación' }} />
+          <Stack.Screen name="ModelSelection" component={ModelSelection} options={{ title: 'Modo de Operación' ,
+          headerStyle: {
+      backgroundColor: '#1A202C', // Combina con fondo de Chat.js
+      height: 70,
+      elevation: 0, // Android
+      shadowOpacity: 0, // iOS
+      borderBottomWidth: 0,
+    },
+    headerTitleAlign: 'center',
+    headerTitleStyle: {
+      color: '#FFFFFF',
+      fontSize: 18,
+      fontWeight: '600',
+    },
+    headerTintColor: '#60A5FA', // Color del botón "atrás"
+    headerBackTitleVisible: false,
+          }} />
          <Stack.Screen
   name="Home"
   component={Home}
@@ -23,21 +39,27 @@ export default function App() {
     headerShown: false, // Esta línea oculta completamente la barra de navegación para la pantalla Home
   }}
 />
-         <Stack.Screen 
-  name="Chat" 
-  component={Chat} 
+         <Stack.Screen
+  name="Chat"
+  component={Chat}
   options={{
-    title: 'Chat',
+    title: 'Consulta Legal',
     headerStyle: {
-      backgroundColor: '#ffffff',
-      height: 50, // más bajo de lo normal
+      backgroundColor: '#1A202C', // Combina con fondo de Chat.js
+      height: 70,
+      elevation: 0, // Android
+      shadowOpacity: 0, // iOS
+      borderBottomWidth: 0,
     },
+    headerTitleAlign: 'center',
     headerTitleStyle: {
-      color: '#000000',
+      color: '#FFFFFF',
       fontSize: 18,
+      fontWeight: '600',
     },
-    headerShadowVisible: false, // sin sombra inferior
-  }} 
+    headerTintColor: '#60A5FA', // Color del botón "atrás"
+    headerBackTitleVisible: false,
+  }}
 />
 
 

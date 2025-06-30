@@ -4,22 +4,14 @@ import { View, Text, StyleSheet } from 'react-native';
 
 const Colors = {
   primaryDark: '#1A202C',
-  accentBlue: '#4A90E2',
-  lightBlue: '#63B3ED',
   userMessageBg: '#E2E8F0',
   botMessageBg: '#2D3748',
   textPrimary: '#FFFFFF',
   textSecondary: '#A0AEC0',
-  borderColor: '#CBD5E0',
-  online: '#4CAF50',
-  offline: '#FF9800',
 };
 
-export default function ChatMessage({ message, sender, mode }) {
+export default function ChatMessage({ message, sender }) {
   const isUser = sender === 'user';
-  
-  // Determinar el tipo de modelo para mostrar
-  const displayMode = mode || 'online'; // Por defecto online
 
   return (
     <View style={[
@@ -28,8 +20,7 @@ export default function ChatMessage({ message, sender, mode }) {
     ]}>
       <View style={[
         styles.messageBubble,
-        isUser ? styles.userMessageBubble : styles.botMessageBubble,
-        !isUser && displayMode === 'offline' && styles.offlineMessage
+        isUser ? styles.userMessageBubble : styles.botMessageBubble
       ]}>
         <Text style={[
           styles.messageText,
@@ -37,15 +28,6 @@ export default function ChatMessage({ message, sender, mode }) {
         ]}>
           {message}
         </Text>
-
-        {!isUser && (
-          <Text style={[
-            styles.modeIndicator,
-            displayMode === 'online' ? styles.onlineMode : styles.offlineMode
-          ]}>
-            {displayMode === 'online' ? '✓ Online' : '⌁ Offline'}
-          </Text>
-        )}
       </View>
     </View>
   );
@@ -92,21 +74,5 @@ const styles = StyleSheet.create({
   },
   botMessageText: {
     color: Colors.textPrimary,
-  },
-  offlineMessage: {
-    borderLeftWidth: 3,
-    borderLeftColor: '#FF9800',
-  },
- modeIndicator: {
-    fontSize: 10,
-    marginTop: 5,
-    textAlign: 'right',
-    fontStyle: 'italic',
-  },
-  onlineMode: {
-    color: '#4CAF50',
-  },
-  offlineMode: {
-    color: '#FF9800',
   },
 });

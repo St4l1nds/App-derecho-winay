@@ -67,6 +67,7 @@ export default function Home() {
                   navigation.navigate('Chat', {
                     chatId: item.id,
                     modelType: item.modelType || 'online',
+                    language: item.language || 'es',
                   })
                 }
               />

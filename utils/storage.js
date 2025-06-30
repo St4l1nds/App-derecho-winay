@@ -1,14 +1,21 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export const guardarChat = async (chatId, title, mensajes) => {
+export const guardarChat = async (chatId, title, mensajes, language = 'es') => {
   await AsyncStorage.setItem(`chat-${chatId}`, JSON.stringify(mensajes));
   const lista = await AsyncStorage.getItem('chats');
   let chats = lista ? JSON.parse(lista) : [];
-  if (!chats.find(c => c.id === chatId)) {
-    chats.push({ id: chatId, title });
-    await AsyncStorage.setItem('chats', JSON.stringify(chats));
+
+  const chatExistente = chats.find(c => c.id === chatId);
+  if (!chatExistente) {
+    chats.push({ id: chatId, title, language });
+  } else {
+    // Actualiza el idioma si cambió
+    chatExistente.language = language;
   }
+
+  await AsyncStorage.setItem('chats', JSON.stringify(chats));
 };
+
 
 export const cargarChat = async (chatId) => {
   const data = await AsyncStorage.getItem(`chat-${chatId}`);

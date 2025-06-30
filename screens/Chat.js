@@ -89,7 +89,8 @@ export default function Chat({ route }) {
       setMensajes(finalMensajes);
 
       const titulo = nuevoMensaje.content.slice(0, 30) + (nuevoMensaje.content.length > 30 ? '...' : '');
-      guardarChat(chatId, titulo, finalMensajes, null); // modelType ya no se usa
+guardarChat(chatId, titulo, finalMensajes, language);
+
     } catch (error) {
       console.error('Error al enviar mensaje:', error);
       setMensajes([
@@ -107,7 +108,8 @@ export default function Chat({ route }) {
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.safeArea}>
-        <View style={styles.languageBanner}>
+        <View style={[styles.languageBanner, { backgroundColor: language === 'qu' ? '#3b5d2a' : '#514b26' }]}>
+
           <Text style={styles.languageText}>
             {language === 'qu' ? ' Idioma: Kichwa' : ' Idioma: Español'}
           </Text>

@@ -43,7 +43,7 @@ export default function App() {
   name="Chat"
   component={Chat}
   options={{
-    headerShown: false,
+   
     title: 'Consulta Legal',
     headerStyle: {
       backgroundColor: '#1A202C', // Combina con fondo de Chat.js

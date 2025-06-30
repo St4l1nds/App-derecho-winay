@@ -26,3 +26,12 @@ export const cargarListaChats = async () => {
   const lista = await AsyncStorage.getItem('chats');
   return lista ? JSON.parse(lista) : [];
 };
+
+// Borra el chat individual (mensajes + metadatos)
+export const eliminarChat = async (chatId) => {
+  await AsyncStorage.removeItem(`chat-${chatId}`);
+  const lista = await AsyncStorage.getItem('chats');
+  let chats = lista ? JSON.parse(lista) : [];
+  chats = chats.filter(c => c.id !== chatId);
+  await AsyncStorage.setItem('chats', JSON.stringify(chats));
+};

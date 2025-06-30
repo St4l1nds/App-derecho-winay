@@ -7,11 +7,12 @@ import {
   TouchableOpacity,
   Image,
   Dimensions,
-  StatusBar
+  StatusBar,
+  Alert
 } from 'react-native';
 import { SafeAreaView, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import ChatListItem from '../components/ChatListItem';
-import { cargarListaChats } from '../utils/storage';
+import { eliminarChat,cargarListaChats } from '../utils/storage';
 import { useNavigation } from '@react-navigation/native';
 
 const { width, height } = Dimensions.get('window');
@@ -30,6 +31,25 @@ export default function Home() {
     const unsubscribe = navigation.addListener('focus', cargar);
     return unsubscribe;
   }, [navigation]);
+const confirmarEliminacion = (chatId) => {
+  Alert.alert(
+    '¿Eliminar chat?',
+    '¿Estás seguro de que deseas eliminar esta consulta?',
+    [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Eliminar',
+        style: 'destructive',
+        onPress: async () => {
+          await eliminarChat(chatId);
+          const data = await cargarListaChats();     // 👈 recarga después de eliminar
+          setChats(data ? data.reverse() : []);
+        },
+      },
+    ],
+    { cancelable: true }
+  );
+};
 
   return (
     <SafeAreaProvider>
@@ -56,21 +76,24 @@ export default function Home() {
         {/* Lista de chats */}
         <View style={styles.body}>
           <FlatList
-            data={chats}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => (
-              <ChatListItem
-                title={item.title}
-                date={item.createdAt || item.updatedAt}
-                modelType={item.modelType}
-                onPress={() =>
-                  navigation.navigate('Chat', {
-                    chatId: item.id,
-                    modelType: item.modelType || 'online',
-                    language: item.language || 'es',
-                  })
-                }
-              />
+  data={chats}
+  keyExtractor={(item) => item.id}
+  renderItem={({ item }) => (
+    <ChatListItem
+      title={item.title}
+      date={item.createdAt || item.updatedAt}
+      modelType={item.modelType}
+      language={item.language || 'es'}
+      onPress={() =>
+        navigation.navigate('Chat', {
+          chatId: item.id,
+          modelType: item.modelType || 'online',
+          language: item.language || 'es',
+        })
+      }
+      onDelete={() => confirmarEliminacion(item.id)} // ✅ Esto es esencial
+    />
+
             )}
             contentContainerStyle={
               chats.length === 0

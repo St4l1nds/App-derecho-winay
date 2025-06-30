@@ -1,16 +1,22 @@
 import React from 'react';
 import { TouchableOpacity, Text, StyleSheet, View } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons'; // Asegúrate de tenerlo instalado
 
 const Colors = {
   primaryDark: '#1A202C',
   listItemBg: '#2D3748',
   textPrimary: '#FFFFFF',
   textSecondary: '#A0AEC0',
+  tagKichwa: '#16A34A',
+  tagSpanish: '#1E40AF',
+  danger: '#DC2626',
 };
 
-export default function ChatListItem({ title, onPress, date, language }) {
+export default function ChatListItem({ title, onPress, date, language, onDelete }) {
+  const isKichwa = language === 'qu';
+
   return (
-    <TouchableOpacity style={styles.item} onPress={onPress}>
+    <TouchableOpacity style={styles.item} onPress={onPress} activeOpacity={0.9}>
       <View style={styles.leftColumn}>
         <Text style={styles.title} numberOfLines={1} ellipsizeMode="tail">
           {title || 'Consulta sin título'}
@@ -27,11 +33,20 @@ export default function ChatListItem({ title, onPress, date, language }) {
       </View>
 
       <View style={styles.rightColumn}>
-        {language && (
-          <Text style={styles.languageTag}>
-            {language === 'qu' ? 'Kichwa' : 'Español'}
-          </Text>
-        )}
+        <View style={styles.row}>
+          <View
+            style={[
+              styles.languageTag,
+              { backgroundColor: isKichwa ? Colors.tagKichwa : Colors.tagSpanish },
+            ]}
+          >
+            <Text style={styles.languageText}>{isKichwa ? 'KI' : 'ES'}</Text>
+          </View>
+
+          <TouchableOpacity onPress={onDelete} style={styles.trashButton}>
+            <MaterialIcons name="delete" size={22} color={Colors.danger} />
+          </TouchableOpacity>
+        </View>
       </View>
     </TouchableOpacity>
   );
@@ -58,8 +73,13 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   rightColumn: {
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
     alignItems: 'flex-end',
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10, // O usa marginLeft si tu versión de React Native no soporta "gap"
   },
   title: {
     fontSize: 18,
@@ -72,13 +92,21 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   languageTag: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: '#60A5FA', // Azul suave
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    minWidth: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  languageText: {
     color: '#fff',
-    marginTop: 5,
+    fontWeight: 'bold',
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  trashButton: {
+    marginLeft: 12,
+    padding: 4,
   },
 });

@@ -7,8 +7,8 @@ const Colors = {
   listItemBg: '#2D3748',
   textPrimary: '#FFFFFF',
   textSecondary: '#A0AEC0',
-  tagKichwa: '#16A34A',
-  tagSpanish: '#1E40AF',
+  tagKichwa: '#175c10',
+  tagSpanish: '#47441b',
   danger: '#DC2626',
 };
 
@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   trashButton: {
-    marginLeft: 12,
+    marginLeft: -2,
     padding: 4,
   },
 });

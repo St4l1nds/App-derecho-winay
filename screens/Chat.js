@@ -1,4 +1,3 @@
-// ✅ Chat.js limpio sin lógica innecesaria y con idioma persistente
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
@@ -10,12 +9,23 @@ import {
   StyleSheet,
   Text,
   Keyboard,
-  ActivityIndicator
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import ChatMessage from '../components/ChatMessage';
 import { enviarMensaje } from '../services/openRouterService';
 import { guardarChat, cargarChat } from '../utils/storage';
+
+const Colors = {
+  primaryDark: '#1A202C',
+  accentBlue: '#3B82F6',
+  lightBlue: '#60A5FA',
+  userMessageBg: '#E2E8F0',
+  botMessageBg: '#2D3748',
+  textPrimary: '#FFFFFF',
+  textSecondary: '#A0AEC0',
+  borderColor: '#334155'
+};
 
 export default function Chat({ route }) {
   const { chatId, language } = route.params;
@@ -24,6 +34,18 @@ export default function Chat({ route }) {
   const [isProcessing, setIsProcessing] = useState(false);
   const flatRef = useRef();
   const insets = useSafeAreaInsets();
+
+  // Detecta si el teclado está abierto o cerrado
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   useEffect(() => {
     const initChat = async () => {
@@ -38,25 +60,27 @@ export default function Chat({ route }) {
         setMensajes([{ role: 'assistant', content: bienvenida }]);
       }
     };
-
     initChat();
-
-    const show = Keyboard.addListener('keyboardDidShow', () => {
-      flatRef.current?.scrollToEnd({ animated: true });
-    });
-    const hide = Keyboard.addListener('keyboardDidHide', () => {
-      flatRef.current?.scrollToEnd({ animated: true });
-    });
-
-    return () => {
-      show.remove();
-      hide.remove();
-    };
   }, [chatId]);
 
   useEffect(() => {
-    flatRef.current?.scrollToEnd({ animated: true });
+    if (flatRef.current && mensajes.length > 0) {
+      setTimeout(() => {
+        flatRef.current.scrollToEnd({ animated: true });
+      }, 100);
+    }
   }, [mensajes]);
+
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => {
+      setTimeout(() => {
+        flatRef.current?.scrollToEnd({ animated: true });
+      }, 120);
+    });
+    return () => {
+      show.remove();
+    };
+  }, []);
 
   const handleEnviar = async () => {
     if (!mensaje.trim()) return;
@@ -89,7 +113,7 @@ export default function Chat({ route }) {
       setMensajes(finalMensajes);
 
       const titulo = nuevoMensaje.content.slice(0, 30) + (nuevoMensaje.content.length > 30 ? '...' : '');
-guardarChat(chatId, titulo, finalMensajes, language);
+      guardarChat(chatId, titulo, finalMensajes, language);
 
     } catch (error) {
       console.error('Error al enviar mensaje:', error);
@@ -105,79 +129,86 @@ guardarChat(chatId, titulo, finalMensajes, language);
     }
   };
 
+  // Offset dinámico para Android según estado del teclado
+  const keyboardOffset = Platform.OS === 'ios'
+    ? insets.top
+    : keyboardOpen
+      ? insets.bottom + 50 // Cuando el teclado está abierto, sube el input más
+      : insets.bottom;     // Cuando el teclado está cerrado, deja el input justo sobre los botones
+
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={styles.safeArea}>
-        <View style={[styles.languageBanner, { backgroundColor: language === 'qu' ? '#3b5d2a' : '#514b26' }]}>
-
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
+        <View style={[styles.languageBanner, { backgroundColor: language === 'qu' ? '#175c10' : '#47441b' }]}>
           <Text style={styles.languageText}>
             {language === 'qu' ? ' Idioma: Kichwa' : ' Idioma: Español'}
           </Text>
         </View>
 
         <KeyboardAvoidingView
-          style={styles.container}
+          style={{ flex: 1 }}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 35}
+          keyboardVerticalOffset={keyboardOffset}
         >
-          <View style={styles.messagesContainer}>
-            <FlatList
-              ref={flatRef}
-              data={mensajes}
-              keyExtractor={(_, i) => i.toString()}
-              renderItem={({ item }) => (
-                <ChatMessage
-                  message={item.content}
-                  sender={item.role}
-                />
+          <View style={styles.container}>
+            <View style={styles.messagesContainer}>
+              <FlatList
+                ref={flatRef}
+                data={mensajes}
+                keyExtractor={(_, i) => i.toString()}
+                renderItem={({ item }) => (
+                  <ChatMessage
+                    message={item.content}
+                    sender={item.role}
+                  />
+                )}
+                contentContainerStyle={styles.chatContainer}
+                keyboardShouldPersistTaps="handled"
+                onContentSizeChange={() =>
+                  setTimeout(() => flatRef.current?.scrollToEnd({ animated: true }), 60)
+                }
+                onLayout={() =>
+                  setTimeout(() => flatRef.current?.scrollToEnd({ animated: true }), 60)
+                }
+                removeClippedSubviews={false}
+                extraData={mensajes}
+              />
+            </View>
+
+            <View style={styles.inputRow}>
+              <TextInput
+                value={mensaje}
+                onChangeText={setMensaje}
+                placeholder="Escribe tu consulta legal..."
+                placeholderTextColor={Colors.textSecondary}
+                style={[styles.input, { textAlignVertical: 'center' }]}
+                multiline
+                minHeight={45}
+                maxHeight={120}
+                editable={!isProcessing}
+                blurOnSubmit={false}
+                returnKeyType="send"
+                onSubmitEditing={handleEnviar}
+              />
+
+              {isProcessing ? (
+                <ActivityIndicator size="small" color={Colors.accentBlue} style={styles.loadingIndicator} />
+              ) : (
+                <TouchableOpacity
+                  style={styles.sendButton}
+                  onPress={handleEnviar}
+                  disabled={!mensaje.trim()}
+                >
+                  <Text style={styles.sendButtonText}>Enviar</Text>
+                </TouchableOpacity>
               )}
-              contentContainerStyle={styles.chatContainer}
-              onContentSizeChange={() => flatRef.current?.scrollToEnd({ animated: true })}
-              onLayout={() => flatRef.current?.scrollToEnd({ animated: true })}
-            />
-          </View>
-
-          <View style={[styles.inputRow, { paddingBottom: 10 + insets.bottom }]}>
-            <TextInput
-              value={mensaje}
-              onChangeText={setMensaje}
-              placeholder="Escribe tu consulta legal..."
-              placeholderTextColor={Colors.textSecondary}
-              style={styles.input}
-              multiline
-              minHeight={45}
-              maxHeight={120}
-              editable={!isProcessing}
-            />
-
-            {isProcessing ? (
-              <ActivityIndicator size="small" color={Colors.accentBlue} style={styles.loadingIndicator} />
-            ) : (
-              <TouchableOpacity
-                style={styles.sendButton}
-                onPress={handleEnviar}
-                disabled={!mensaje.trim()}
-              >
-                <Text style={styles.sendButtonText}>Enviar</Text>
-              </TouchableOpacity>
-            )}
+            </View>
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </SafeAreaProvider>
   );
 }
-
-const Colors = {
-  primaryDark: '#1A202C',
-  accentBlue: '#3B82F6',
-  lightBlue: '#60A5FA',
-  userMessageBg: '#E2E8F0',
-  botMessageBg: '#2D3748',
-  textPrimary: '#FFFFFF',
-  textSecondary: '#A0AEC0',
-  borderColor: '#334155'
-};
 
 const styles = StyleSheet.create({
   safeArea: {

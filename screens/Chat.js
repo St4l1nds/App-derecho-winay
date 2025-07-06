@@ -137,7 +137,7 @@ export default function Chat({ route }) {
       : insets.bottom;     // Cuando el teclado está cerrado, deja el input justo sobre los botones
 
   return (
-    <SafeAreaProvider>
+    
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
         <View style={[styles.languageBanner, { backgroundColor: language === 'qu' ? '#175c10' : '#47441b' }]}>
           <Text style={styles.languageText}>
@@ -206,7 +206,7 @@ export default function Chat({ route }) {
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
-    </SafeAreaProvider>
+    
   );
 }
 

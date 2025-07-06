@@ -52,7 +52,7 @@ const confirmarEliminacion = (chatId) => {
 };
 
   return (
-    <SafeAreaProvider>
+   
       <SafeAreaView style={styles.safeArea}>
         <StatusBar barStyle="light-content" backgroundColor={'#1A202C'} />
 
@@ -121,7 +121,7 @@ const confirmarEliminacion = (chatId) => {
           <Text style={styles.floatingButtonText}>➕ Nueva Consulta</Text>
         </TouchableOpacity>
       </SafeAreaView>
-    </SafeAreaProvider>
+    
   );
 }
 

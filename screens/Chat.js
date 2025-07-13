@@ -9,9 +9,11 @@ import {
   StyleSheet,
   Text,
   Keyboard,
-  ActivityIndicator,
+  ActivityIndicator
 } from 'react-native';
-import { SafeAreaView, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import ChatMessage from '../components/ChatMessage';
 import { enviarMensaje } from '../services/openRouterService';
 import { guardarChat, cargarChat } from '../utils/storage';
@@ -34,9 +36,8 @@ export default function Chat({ route }) {
   const [isProcessing, setIsProcessing] = useState(false);
   const flatRef = useRef();
   const insets = useSafeAreaInsets();
-
-  // Detecta si el teclado está abierto o cerrado
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const navigation = useNavigation();
 
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
@@ -56,7 +57,6 @@ export default function Chat({ route }) {
         const bienvenida = language === 'qu'
           ? 'Kawsankichu. Ñukaka Ecuador llaqtap hukumanta yachachik kani. Kikillami riksishka yachayta rimari.'
           : 'Soy tu abogado ecuatoriano experto. ¿En qué asunto legal puedo asistirte hoy?';
-
         setMensajes([{ role: 'assistant', content: bienvenida }]);
       }
     };
@@ -71,25 +71,10 @@ export default function Chat({ route }) {
     }
   }, [mensajes]);
 
-  useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', () => {
-      setTimeout(() => {
-        flatRef.current?.scrollToEnd({ animated: true });
-      }, 120);
-    });
-    return () => {
-      show.remove();
-    };
-  }, []);
-
   const handleEnviar = async () => {
     if (!mensaje.trim()) return;
 
-    const nuevoMensaje = {
-      role: 'user',
-      content: mensaje
-    };
-
+    const nuevoMensaje = { role: 'user', content: mensaje };
     const historial = [...mensajes, nuevoMensaje];
     setMensajes(historial);
     setMensaje('');
@@ -97,19 +82,15 @@ export default function Chat({ route }) {
 
     try {
       const systemMessage = language === 'qu'
-        ? 'Ñukaka abogado kani runakuna llaqtap Ecuador hukumanta. Kikillami yachachik kani. Kay rimaykuna llapan kichwapi kanan. Imatak rimanki kastillapi, ñukaka kichwapi tantarikuni, ñukaka kichwapi killkakuni. ¡Ama kastillapi rimaychu! Siempre responde únicamente en kichwa ecuatoriano, no traduzcas ni escribas nada en español.'
-        : 'Eres un abogado ecuatoriano experto en leyes ecuatorianas. Responde de forma clara, concisa y confiable, siempre desde la perspectiva legal ecuatoriana.';
+        ? 'Ñukaka abogado kani runakuna llaqtap Ecuador hukumanta. Kikillami yachachik kani...'
+        : 'Eres un abogado ecuatoriano experto en leyes ecuatorianas...';
 
       const respuestaIA = await enviarMensaje([
         { role: 'system', content: systemMessage },
         ...historial
       ]);
 
-      const finalMensajes = [
-        ...historial,
-        { role: 'assistant', content: respuestaIA }
-      ];
-
+      const finalMensajes = [...historial, { role: 'assistant', content: respuestaIA }];
       setMensajes(finalMensajes);
 
       const titulo = nuevoMensaje.content.slice(0, 30) + (nuevoMensaje.content.length > 30 ? '...' : '');
@@ -129,119 +110,143 @@ export default function Chat({ route }) {
     }
   };
 
-  // Offset dinámico para Android según estado del teclado
   const keyboardOffset = Platform.OS === 'ios'
-    ? insets.top
-    : keyboardOpen
-      ? insets.bottom + 50 // Cuando el teclado está abierto, sube el input más
-      : insets.bottom;     // Cuando el teclado está cerrado, deja el input justo sobre los botones
+    ? insets.top + 56  // Ajuste para iOS
+    : insets.top + 56; // Ajuste para Android
 
   return (
-    
-      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
-        <View style={[styles.languageBanner, { backgroundColor: language === 'qu' ? '#175c10' : '#47441b' }]}>
-          <Text style={styles.languageText}>
-            {language === 'qu' ? ' Idioma: Kichwa' : ' Idioma: Español'}
-          </Text>
-        </View>
-
-        <KeyboardAvoidingView
-          style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          keyboardVerticalOffset={keyboardOffset}
-        >
-          <View style={styles.container}>
-            <View style={styles.messagesContainer}>
-              <FlatList
-                ref={flatRef}
-                data={mensajes}
-                keyExtractor={(_, i) => i.toString()}
-                renderItem={({ item }) => (
-                  <ChatMessage
-                    message={item.content}
-                    sender={item.role}
-                  />
-                )}
-                contentContainerStyle={styles.chatContainer}
-                keyboardShouldPersistTaps="handled"
-                onContentSizeChange={() =>
-                  setTimeout(() => flatRef.current?.scrollToEnd({ animated: true }), 60)
-                }
-                onLayout={() =>
-                  setTimeout(() => flatRef.current?.scrollToEnd({ animated: true }), 60)
-                }
-                removeClippedSubviews={false}
-                extraData={mensajes}
-              />
-            </View>
-
-            <View style={styles.inputRow}>
-              <TextInput
-                value={mensaje}
-                onChangeText={setMensaje}
-                placeholder="Escribe tu consulta legal..."
-                placeholderTextColor={Colors.textSecondary}
-                style={[styles.input, { textAlignVertical: 'center' }]}
-                multiline
-                minHeight={45}
-                maxHeight={120}
-                editable={!isProcessing}
-                blurOnSubmit={false}
-                returnKeyType="send"
-                onSubmitEditing={handleEnviar}
-              />
-
-              {isProcessing ? (
-                <ActivityIndicator size="small" color={Colors.accentBlue} style={styles.loadingIndicator} />
-              ) : (
-                <TouchableOpacity
-                  style={styles.sendButton}
-                  onPress={handleEnviar}
-                  disabled={!mensaje.trim()}
-                >
-                  <Text style={styles.sendButtonText}>Enviar</Text>
-                </TouchableOpacity>
-              )}
-            </View>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: Colors.primaryDark }]}>
+      {/* Header personalizado minimalista */}
+      <View style={[styles.header, { paddingTop: insets.top }]}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+          <Ionicons name="arrow-back" size={24} color={Colors.lightBlue} />
+        </TouchableOpacity>
+        
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitle}>Consulta Legal</Text>
+          <View style={[styles.languageBanner, { 
+            backgroundColor: language === 'qu' ? '#175c10' : '#47441b'
+          }]}>
+            <Text style={styles.languageText}>
+              {language === 'qu' ? 'Kichwa' : 'Español'}
+            </Text>
           </View>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    
+        </View>
+      </View>
+
+      {/* Área de mensajes */}
+      <View style={styles.messagesContainer}>
+        <FlatList
+          ref={flatRef}
+          data={mensajes}
+          keyExtractor={(_, i) => i.toString()}
+          renderItem={({ item }) => (
+            <ChatMessage message={item.content} sender={item.role} />
+          )}
+          contentContainerStyle={styles.chatContainer}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => setTimeout(() => flatRef.current?.scrollToEnd({ animated: true }), 60)}
+          onLayout={() => setTimeout(() => flatRef.current?.scrollToEnd({ animated: true }), 60)}
+          removeClippedSubviews={false}
+          extraData={mensajes}
+        />
+      </View>
+
+      {/* Área de entrada */}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={keyboardOffset}
+        style={styles.inputContainer}
+      >
+        <View style={styles.inputRow}>
+          <TextInput
+            value={mensaje}
+            onChangeText={setMensaje}
+            placeholder="Escribe tu consulta legal..."
+            placeholderTextColor={Colors.textSecondary}
+            style={styles.input}
+            multiline
+            minHeight={45}
+            maxHeight={120}
+            editable={!isProcessing}
+            blurOnSubmit={false}
+            returnKeyType="send"
+            onSubmitEditing={handleEnviar}
+          />
+          {isProcessing ? (
+            <ActivityIndicator size="small" color={Colors.accentBlue} style={styles.loadingIndicator} />
+          ) : (
+            <TouchableOpacity
+              style={styles.sendButton}
+              onPress={handleEnviar}
+              disabled={!mensaje.trim()}
+            >
+              <Text style={styles.sendButtonText}>Enviar</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.primaryDark
   },
-  container: {
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.primaryDark,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.borderColor,
+    paddingBottom: 8,
+  },
+  backButton: {
+    padding: 10,
+    marginLeft: 8,
+  },
+  headerCenter: {
     flex: 1,
-    backgroundColor: Colors.primaryDark
+    alignItems: 'center',
+  },
+  headerTitle: {
+    color: Colors.textPrimary,
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 4,
   },
   languageBanner: {
-    padding: 10,
-    backgroundColor: '#684f29',
-    alignItems: 'center'
+    height: 24,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   languageText: {
     color: Colors.textPrimary,
-    fontWeight: '600',
-    fontSize: 14
+    fontWeight: '500',
+    fontSize: 12,
   },
   messagesContainer: {
-    flex: 1
+    flex: 1,
+    backgroundColor: Colors.primaryDark,
   },
   chatContainer: {
     flexGrow: 1,
-    paddingVertical: 15,
+    paddingTop: 8,
+    paddingBottom: 15,
     paddingHorizontal: 10
+  },
+  inputContainer: {
+    position: 'relative',
   },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    paddingTop: 10,
-    paddingHorizontal: 10,
+    paddingTop: 8,
+    paddingBottom: 8,
+    paddingHorizontal: 12,
     backgroundColor: Colors.primaryDark,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: Colors.borderColor
@@ -256,25 +261,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     fontSize: 16,
     color: Colors.primaryDark,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 1.41,
-    elevation: 2
+    textAlignVertical: 'center',
+    minHeight: 45
   },
   sendButton: {
     backgroundColor: Colors.accentBlue,
     borderRadius: 25,
     paddingVertical: 12,
     paddingHorizontal: 20,
-    marginLeft: 10,
+    marginLeft: 8,
     justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: Colors.accentBlue,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5
+    alignItems: 'center'
   },
   sendButtonText: {
     color: Colors.textPrimary,

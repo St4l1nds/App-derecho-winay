@@ -10,10 +10,13 @@ import {
   StatusBar,
   Alert
 } from 'react-native';
-import { SafeAreaView, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import ChatListItem from '../components/ChatListItem';
-import { eliminarChat,cargarListaChats } from '../utils/storage';
+import { eliminarChat, cargarListaChats } from '../utils/storage';
 import { useNavigation } from '@react-navigation/native';
+import { auth } from '../firebase';
+import { signOut, onAuthStateChanged } from 'firebase/auth';
+import { Ionicons } from '@expo/vector-icons';
 
 const { width, height } = Dimensions.get('window');
 
@@ -21,107 +24,181 @@ export default function Home() {
   const [chats, setChats] = useState([]);
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const [userReady, setUserReady] = useState(false);
+  const [userId, setUserId] = useState(null);
+
+  // Espera a que el usuario esté logueado ANTES de cargar chats
+  useEffect(() => {
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      if (user) {
+        setUserReady(true);
+        setUserId(user.uid);
+        console.log("Usuario autenticado: ", user.uid);
+      } else {
+        setUserReady(false);
+        setChats([]);
+        setUserId(null);
+        console.log("No hay usuario autenticado");
+      }
+    });
+    return unsubscribeAuth;
+  }, []);
 
   useEffect(() => {
-    const cargar = async () => {
-      const data = await cargarListaChats();
-      setChats(data ? data.reverse() : []);
-    };
+    // Solo carga los chats si el usuario está listo
+    if (userReady && userId) {
+      const cargar = async () => {
+        try {
+          const data = await cargarListaChats();
+          if (!Array.isArray(data)) {
+            console.log("cargarListaChats devolvió un valor inesperado:", data);
+            setChats([]);
+          } else if (data.length === 0) {
+            console.log("No hay chats en Firebase para el usuario:", userId);
+            setChats([]);
+          } else {
+            // Filtra solo los del usuario autenticado por si acaso
+            const userChats = data.filter(chat => chat.userId === userId);
+            if (userChats.length === 0) {
+              console.log("No se encontraron chats asociados al usuario:", userId, data);
+            }
+            setChats(userChats);
+          }
+        } catch (err) {
+          console.log("Error cargando los chats desde Firebase:", err);
+          setChats([]);
+        }
+      };
 
-    const unsubscribe = navigation.addListener('focus', cargar);
-    return unsubscribe;
-  }, [navigation]);
-const confirmarEliminacion = (chatId) => {
-  Alert.alert(
-    '¿Eliminar chat?',
-    '¿Estás seguro de que deseas eliminar esta consulta?',
-    [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: async () => {
-          await eliminarChat(chatId);
-          const data = await cargarListaChats();     // 👈 recarga después de eliminar
-          setChats(data ? data.reverse() : []);
+      const unsubscribeNav = navigation.addListener('focus', cargar);
+      // Cargar también apenas esté listo el usuario la primera vez
+      cargar();
+      return unsubscribeNav;
+    }
+  }, [navigation, userReady, userId]);
+
+  const confirmarEliminacion = (chatId) => {
+    Alert.alert(
+      '¿Eliminar chat?',
+      '¿Estás seguro de que deseas eliminar esta consulta?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await eliminarChat(chatId);
+              const data = await cargarListaChats();
+              setChats(data ? data : []);
+              console.log("Chat eliminado correctamente:", chatId);
+            } catch (err) {
+              console.log("Error eliminando el chat:", err);
+            }
+          },
         },
-      },
-    ],
-    { cancelable: true }
-  );
-};
+      ],
+      { cancelable: true }
+    );
+  };
+
+  const handleSignOut = async () => {
+    Alert.alert(
+      'Cerrar sesión',
+      '¿Seguro que deseas cerrar la sesión?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Salir',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await signOut(auth);
+              navigation.replace('Login');
+              console.log("Sesión cerrada correctamente");
+            } catch (e) {
+              Alert.alert('Error', 'No se pudo cerrar sesión.');
+              console.log("Error al cerrar sesión:", e);
+            }
+          }
+        }
+      ]
+    );
+  };
 
   return (
-   
-      <SafeAreaView style={styles.safeArea}>
-        <StatusBar barStyle="light-content" backgroundColor={'#1A202C'} />
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar barStyle="light-content" backgroundColor={'#1A202C'} />
 
-        {/* Encabezado con logo destacado */}
-        <View style={styles.header}>
-          <View style={styles.iconWrapper}>
-            <Image
-              source={require('../assets/logo.png')}
-              style={styles.heroIcon}
-            />
-          </View>
-
-          <View style={styles.textContainer}>
-            <Text style={styles.headerTitle}>
-              Bienvenido <Text style={styles.emoji}>⚖️</Text>
-            </Text>
-            <Text style={styles.subTitle}>Tus consultas legales seguras y accesibles</Text>
-          </View>
-        </View>
-
-        {/* Lista de chats */}
-        <View style={styles.body}>
-          <FlatList
-  data={chats}
-  keyExtractor={(item) => item.id}
-  renderItem={({ item }) => (
-    <ChatListItem
-      title={item.title}
-      date={item.createdAt || item.updatedAt}
-      modelType={item.modelType}
-      language={item.language || 'es'}
-      onPress={() =>
-        navigation.navigate('Chat', {
-          chatId: item.id,
-          modelType: item.modelType || 'online',
-          language: item.language || 'es',
-        })
-      }
-      onDelete={() => confirmarEliminacion(item.id)} // ✅ Esto es esencial
-    />
-
-            )}
-            contentContainerStyle={
-              chats.length === 0
-                ? styles.emptyListContentCentered
-                : styles.chatListContent
-            }
-            ListEmptyComponent={() => (
-              <View style={styles.emptyListContainer}>
-                <Image
-                  source={require('../assets/empty.png')}
-                  style={styles.emptyImage}
-                />
-                <Text style={styles.emptyListText}>📭 No tienes chats aún</Text>
-                <Text style={styles.emptyHint}>¡Presiona el botón para iniciar una nueva conversación!</Text>
-              </View>
-            )}
+      {/* Encabezado con logo destacado y botón cerrar sesión */}
+      <View style={styles.header}>
+        <View style={styles.iconWrapper}>
+          <Image
+            source={require('../assets/logo.png')}
+            style={styles.heroIcon}
           />
         </View>
 
-        {/* Botón flotante */}
-        <TouchableOpacity
-          style={[styles.floatingButton, { bottom: 25 + insets.bottom }]}
-          onPress={() => navigation.navigate('ModelSelection')}
-        >
-          <Text style={styles.floatingButtonText}>➕ Nueva Consulta</Text>
+        <View style={styles.textContainer}>
+          <Text style={styles.headerTitle}>
+            Bienvenido <Text style={styles.emoji}>⚖️</Text>
+          </Text>
+          <Text style={styles.subTitle}>Tus consultas legales seguras y accesibles</Text>
+        </View>
+
+        {/* Botón cerrar sesión */}
+        <TouchableOpacity style={styles.logoutButton} onPress={handleSignOut}>
+          <Ionicons name="exit-outline" size={28} color="#fff" />
         </TouchableOpacity>
-      </SafeAreaView>
-    
+      </View>
+
+      {/* Lista de chats */}
+      <View style={styles.body}>
+        <FlatList
+          data={chats}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => (
+            <ChatListItem
+              title={item.title}
+              date={item.createdAt || item.updatedAt}
+              modelType={item.modelType}
+              language={item.language || 'es'}
+              onPress={() =>
+                navigation.navigate('Chat', {
+                  chatId: item.id,
+                  modelType: item.modelType || 'online',
+                  language: item.language || 'es',
+                })
+              }
+              onDelete={() => confirmarEliminacion(item.id)}
+            />
+          )}
+          contentContainerStyle={
+            chats.length === 0
+              ? styles.emptyListContentCentered
+              : styles.chatListContent
+          }
+          ListEmptyComponent={() => (
+            <View style={styles.emptyListContainer}>
+              <Image
+                source={require('../assets/empty.png')}
+                style={styles.emptyImage}
+              />
+              <Text style={styles.emptyListText}>📭 No tienes chats aún</Text>
+              <Text style={styles.emptyHint}>¡Presiona el botón para iniciar una nueva conversación!</Text>
+            </View>
+          )}
+        />
+      </View>
+
+      {/* Botón flotante */}
+      <TouchableOpacity
+        style={[styles.floatingButton, { bottom: 25 + insets.bottom }]}
+        onPress={() => navigation.navigate('ModelSelection')}
+      >
+        <Text style={styles.floatingButtonText}>➕ Nueva Consulta</Text>
+      </TouchableOpacity>
+    </SafeAreaView>
   );
 }
 
@@ -184,6 +261,15 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: Colors.textSecondary,
     marginTop: 4,
+  },
+  logoutButton: {
+    marginLeft: 'auto',
+    backgroundColor: '#DC2626',
+    padding: 8,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 4,
   },
   body: {
     flex: 1,

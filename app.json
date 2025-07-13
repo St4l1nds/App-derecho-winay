@@ -3,6 +3,7 @@
     "name": "Derecho Wiñay",
     "slug": "chat-legal-app",
     "version": "1.0.0",
+    "scheme": "derechowinay",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -16,6 +17,7 @@
       "supportsTablet": true
     },
     "android": {
+      
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#ffffff"

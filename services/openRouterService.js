@@ -14,7 +14,7 @@ export async function enviarMensaje(mensajes) {
   const data = {
     model: 'deepseek/deepseek-chat-v3-0324:free', // o el modelo que elijas
     messages: mensajes, // [{ role: 'user', content: '¿Cuál es la capital de Ecuador?' }]
-    max_tokens: 500
+    max_tokens: 3000
   };
 
   try {

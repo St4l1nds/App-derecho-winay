@@ -82,8 +82,8 @@ export default function Chat({ route }) {
 
     try {
       const systemMessage = language === 'qu'
-        ? 'Ñukaka abogado kani runakuna llaqtap Ecuador hukumanta. Kikillami yachachik kani...'
-        : 'Eres un abogado ecuatoriano experto en leyes ecuatorianas...';
+      ? 'Ñukaka abogado kani runakuna llaqtap Ecuador hukumanta. Kikillami yachachik kani. Kay rimaykuna llapan kichwapi kanan. Imatak rimanki kastillapi, ñukaka kichwapi tantarikuni, ñukaka kichwapi killkakuni. ¡Ama kastillapi rimaychu! Siempre responde únicamente en kichwa ecuatoriano, no traduzcas ni escribas nada en español.'
+        : 'Eres un abogado ecuatoriano experto en leyes ecuatorianas. Responde de forma clara, concisa y confiable, siempre desde la perspectiva legal ecuatoriana.';
 
       const respuestaIA = await enviarMensaje([
         { role: 'system', content: systemMessage },

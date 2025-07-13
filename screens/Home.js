@@ -26,6 +26,7 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const [userReady, setUserReady] = useState(false);
   const [userId, setUserId] = useState(null);
+  const [userEmail, setUserEmail] = useState('');
 
   // Espera a que el usuario esté logueado ANTES de cargar chats
   useEffect(() => {
@@ -33,11 +34,13 @@ export default function Home() {
       if (user) {
         setUserReady(true);
         setUserId(user.uid);
-        console.log("Usuario autenticado: ", user.uid);
+        setUserEmail(user.email || '');
+        console.log("Usuario autenticado: ", user.uid, user.email);
       } else {
         setUserReady(false);
         setChats([]);
         setUserId(null);
+        setUserEmail('');
         console.log("No hay usuario autenticado");
       }
     });
@@ -71,7 +74,6 @@ export default function Home() {
       };
 
       const unsubscribeNav = navigation.addListener('focus', cargar);
-      // Cargar también apenas esté listo el usuario la primera vez
       cargar();
       return unsubscribeNav;
     }
@@ -130,7 +132,7 @@ export default function Home() {
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="light-content" backgroundColor={'#1A202C'} />
 
-      {/* Encabezado con logo destacado y botón cerrar sesión */}
+      {/* Encabezado con logo destacado, email y botón cerrar sesión */}
       <View style={styles.header}>
         <View style={styles.iconWrapper}>
           <Image
@@ -143,6 +145,13 @@ export default function Home() {
           <Text style={styles.headerTitle}>
             Bienvenido <Text style={styles.emoji}>⚖️</Text>
           </Text>
+          {/* Mostrar el correo en un pequeño badge debajo del título */}
+          {userEmail ? (
+            <View style={styles.emailBadge}>
+              <Ionicons name="mail-outline" size={18} color="#60A5FA" style={{ marginRight: 4 }} />
+              <Text style={styles.emailText}>{userEmail}</Text>
+            </View>
+          ) : null}
           <Text style={styles.subTitle}>Tus consultas legales seguras y accesibles</Text>
         </View>
 
@@ -256,6 +265,24 @@ const styles = StyleSheet.create({
   },
   emoji: {
     fontSize: 26,
+  },
+  emailBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    backgroundColor: '#192038',
+    borderRadius: 14,
+    paddingVertical: 3,
+    paddingHorizontal: 10,
+    marginTop: 5,
+    marginBottom: 3,
+    borderWidth: 1,
+    borderColor: Colors.softAccent,
+  },
+  emailText: {
+    color: Colors.softAccent,
+    fontSize: 13,
+    fontWeight: '500',
   },
   subTitle: {
     fontSize: 15,

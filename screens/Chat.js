@@ -9,7 +9,7 @@ import {
   StyleSheet,
   Text,
   Keyboard,
-  ActivityIndicator
+  Animated,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -28,6 +28,93 @@ const Colors = {
   textSecondary: '#A0AEC0',
   borderColor: '#334155'
 };
+
+// Loader de dots animados estilo pro
+function TypingBubble() {
+  const dot1 = useRef(new Animated.Value(0)).current;
+  const dot2 = useRef(new Animated.Value(0)).current;
+  const dot3 = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const animateDot = (dot, delay) =>
+      Animated.loop(
+        Animated.sequence([
+          Animated.delay(delay),
+          Animated.timing(dot, {
+            toValue: -7,
+            duration: 170,
+            useNativeDriver: true,
+          }),
+          Animated.timing(dot, {
+            toValue: 0,
+            duration: 170,
+            useNativeDriver: true,
+          }),
+        ])
+      );
+
+    const anim1 = animateDot(dot1, 0);
+    const anim2 = animateDot(dot2, 120);
+    const anim3 = animateDot(dot3, 240);
+
+    anim1.start();
+    anim2.start();
+    anim3.start();
+
+    return () => {
+      anim1.stop();
+      anim2.stop();
+      anim3.stop();
+    };
+  }, []);
+
+  return (
+    <View style={stylesPro.typingContainer}>
+      <View style={stylesPro.bubble}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', minWidth: 60 }}>
+          <Animated.View style={[stylesPro.dot, { transform: [{ translateY: dot1 }] }]} />
+          <Animated.View style={[stylesPro.dot, { transform: [{ translateY: dot2 }] }]} />
+          <Animated.View style={[stylesPro.dot, { transform: [{ translateY: dot3 }] }]} />
+        </View>
+        <Text style={stylesPro.typingText}>Asistente respondiendo</Text>
+      </View>
+    </View>
+  );
+}
+
+const stylesPro = StyleSheet.create({
+  typingContainer: {
+    alignSelf: 'flex-start',
+    marginVertical: 6,
+    maxWidth: '80%',
+  },
+  bubble: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#2D3748',
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderRadius: 18,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.07,
+    shadowRadius: 1.5,
+    elevation: 1,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#60A5FA',
+    marginHorizontal: 3,
+  },
+  typingText: {
+    color: '#94A3B8',
+    fontSize: 14,
+    fontStyle: 'italic',
+    marginLeft: 12,
+  }
+});
 
 export default function Chat({ route }) {
   const { chatId, language } = route.params;
@@ -82,7 +169,7 @@ export default function Chat({ route }) {
 
     try {
       const systemMessage = language === 'qu'
-      ? 'Ñukaka abogado kani runakuna llaqtap Ecuador hukumanta. Kikillami yachachik kani. Kay rimaykuna llapan kichwapi kanan. Imatak rimanki kastillapi, ñukaka kichwapi tantarikuni, ñukaka kichwapi killkakuni. ¡Ama kastillapi rimaychu! Siempre responde únicamente en kichwa ecuatoriano, no traduzcas ni escribas nada en español.'
+        ? 'Ñukaka abogado kani runakuna llaqtap Ecuador hukumanta. Kikillami yachachik kani. Kay rimaykuna llapan kichwapi kanan. Imatak rimanki kastillapi, ñukaka kichwapi tantarikuni, ñukaka kichwapi killkakuni. ¡Ama kastillapi rimaychu! Siempre responde únicamente en kichwa ecuatoriano, no traduzcas ni escribas nada en español.'
         : 'Eres un abogado ecuatoriano experto en leyes ecuatorianas. Responde de forma clara, concisa y confiable, siempre desde la perspectiva legal ecuatoriana.';
 
       const respuestaIA = await enviarMensaje([
@@ -111,8 +198,13 @@ export default function Chat({ route }) {
   };
 
   const keyboardOffset = Platform.OS === 'ios'
-    ? insets.top + 56  // Ajuste para iOS
-    : insets.top + 56; // Ajuste para Android
+    ? insets.top + 56
+    : insets.top + 56;
+
+  // Mensajes + animación si está procesando
+  const mensajesConTyping = isProcessing
+    ? [...mensajes, { role: 'typing', content: '' }]
+    : mensajes;
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: Colors.primaryDark }]}>
@@ -121,12 +213,13 @@ export default function Chat({ route }) {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
           <Ionicons name="arrow-back" size={24} color={Colors.lightBlue} />
         </TouchableOpacity>
-        
+
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>Consulta Legal</Text>
-          <View style={[styles.languageBanner, { 
-            backgroundColor: language === 'qu' ? '#175c10' : '#47441b'
-          }]}>
+          <View style={[
+            styles.languageBanner,
+            { backgroundColor: language === 'qu' ? '#175c10' : '#47441b' }
+          ]}>
             <Text style={styles.languageText}>
               {language === 'qu' ? 'Kichwa' : 'Español'}
             </Text>
@@ -138,17 +231,19 @@ export default function Chat({ route }) {
       <View style={styles.messagesContainer}>
         <FlatList
           ref={flatRef}
-          data={mensajes}
+          data={mensajesConTyping}
           keyExtractor={(_, i) => i.toString()}
-          renderItem={({ item }) => (
-            <ChatMessage message={item.content} sender={item.role} />
-          )}
+          renderItem={({ item }) =>
+            item.role === 'typing'
+              ? <TypingBubble />
+              : <ChatMessage message={item.content} sender={item.role} />
+          }
           contentContainerStyle={styles.chatContainer}
           keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => setTimeout(() => flatRef.current?.scrollToEnd({ animated: true }), 60)}
           onLayout={() => setTimeout(() => flatRef.current?.scrollToEnd({ animated: true }), 60)}
           removeClippedSubviews={false}
-          extraData={mensajes}
+          extraData={mensajesConTyping}
         />
       </View>
 
@@ -174,7 +269,9 @@ export default function Chat({ route }) {
             onSubmitEditing={handleEnviar}
           />
           {isProcessing ? (
-            <ActivityIndicator size="small" color={Colors.accentBlue} style={styles.loadingIndicator} />
+            <View style={{ width: 64, alignItems: 'center', justifyContent: 'center', marginLeft: 8 }}>
+              {/* Espacio para que el botón no se mueva */}
+            </View>
           ) : (
             <TouchableOpacity
               style={styles.sendButton}
@@ -278,8 +375,4 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold'
   },
-  loadingIndicator: {
-    marginLeft: 10,
-    padding: 10
-  }
 });

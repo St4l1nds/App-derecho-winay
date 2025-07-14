@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, TextInput, Text, StyleSheet, TouchableOpacity, Alert, Image, Platform } from 'react-native';
-import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
+import { createUserWithEmailAndPassword, updateProfile, sendEmailVerification, signOut } from "firebase/auth";
 import { auth } from '../firebase';
 
 const Colors = {
@@ -20,6 +20,7 @@ export default function RegisterScreen({ navigation }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmar, setConfirmar] = useState('');
+  const [verifying, setVerifying] = useState(false);
 
   const handleRegister = async () => {
     if (!nombre || !email || !password || !confirmar) {
@@ -37,9 +38,39 @@ export default function RegisterScreen({ navigation }) {
     try {
       const userCred = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(userCred.user, { displayName: nombre });
-      navigation.replace('Home');
+      await sendEmailVerification(userCred.user);
+
+      setVerifying(true);
+
+      Alert.alert(
+        "Verifica tu correo",
+        "Se envió un correo de verificación. Haz clic en el enlace de tu correo electrónico para activar la cuenta."
+      );
+
+      // Polling para esperar la verificación (90s, cada 5s)
+      let verified = false;
+      for (let i = 0; i < 18; i++) {
+        await new Promise(r => setTimeout(r, 5000));
+        await userCred.user.reload();
+        if (userCred.user.emailVerified) {
+          verified = true;
+          break;
+        }
+      }
+
+      if (verified) {
+        Alert.alert("¡Correo verificado!", "Ahora puedes iniciar sesión.");
+        setVerifying(false);
+        await signOut(auth); // Forzar login
+        navigation.replace('Login');
+      } else {
+        Alert.alert("No verificado", "No detectamos la verificación de correo. Por favor, vuelve a intentarlo.");
+        await userCred.user.delete(); // Elimina cuenta incompleta
+        setVerifying(false);
+      }
     } catch (e) {
       Alert.alert("Error", e.message);
+      setVerifying(false);
     }
   };
 
@@ -83,8 +114,12 @@ export default function RegisterScreen({ navigation }) {
           onChangeText={setConfirmar}
           secureTextEntry
         />
-        <TouchableOpacity style={styles.registerButton} onPress={handleRegister}>
-          <Text style={styles.registerButtonText}>Registrar</Text>
+        <TouchableOpacity
+          style={[styles.registerButton, verifying && { opacity: 0.7 }]}
+          onPress={handleRegister}
+          disabled={verifying}
+        >
+          <Text style={styles.registerButtonText}>{verifying ? 'Verificando...' : 'Registrar'}</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={() => navigation.navigate('Login')}>
           <Text style={styles.link}>¿Ya tienes cuenta? <Text style={{ color: Colors.accent }}>Inicia sesión</Text></Text>

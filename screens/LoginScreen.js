@@ -1,9 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { View, TextInput, Text, StyleSheet, TouchableOpacity, Alert, Image, Platform } from 'react-native';
-import { signInWithEmailAndPassword, sendPasswordResetEmail } from "firebase/auth";
+import { signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from "firebase/auth";
 import { auth } from '../firebase';
-import * as Google from 'expo-auth-session/providers/google';
-import { GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
 
 // Colores consistentes con el Home
 const Colors = {
@@ -23,32 +21,30 @@ const Colors = {
 export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-
-  // Google Auth
-  const [request, response, promptAsync] = Google.useAuthRequest({
-    expoClientId: "624956401882-l7vh4avomon69ie178h6tj78943i5e0t.apps.googleusercontent.com",
-    androidClientId: "624956401882-l7vh4avomon69ie178h6tj78943i5e0t.apps.googleusercontent.com",
-  });
-
-  useEffect(() => {
-    if (response?.type === 'success') {
-      const { id_token } = response.params;
-      const credential = GoogleAuthProvider.credential(id_token);
-      signInWithCredential(auth, credential)
-        .then(() => navigation.replace('Home'))
-        .catch((e) => Alert.alert("Error", e.message));
-    }
-  }, [response]);
+  const [loading, setLoading] = useState(false);
 
   const handleLogin = async () => {
     if (!email || !password) {
       Alert.alert("Faltan datos", "Por favor completa todos los campos.");
       return;
     }
+    setLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      const userCred = await signInWithEmailAndPassword(auth, email, password);
+      await userCred.user.reload();
+      if (!userCred.user.emailVerified) {
+        await signOut(auth); // Cierra sesión si no verifica
+        setLoading(false);
+        Alert.alert(
+          "Verifica tu correo",
+          "Tu correo aún no ha sido verificado. Haz clic en el enlace enviado a tu email antes de iniciar sesión."
+        );
+        return;
+      }
+      setLoading(false);
       navigation.replace('Home');
     } catch (e) {
+      setLoading(false);
       Alert.alert("Error", e.message);
     }
   };
@@ -101,17 +97,8 @@ export default function LoginScreen({ navigation }) {
           <Text style={styles.forgot}>¿Olvidaste tu contraseña?</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.loginButton} onPress={handleLogin}>
-          <Text style={styles.loginButtonText}>Iniciar sesión</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.googleButton}
-          disabled={!request}
-          onPress={() => promptAsync()}
-        >
-          <Image source={{ uri: 'https://img.icons8.com/color/48/000000/google-logo.png' }} style={{ width: 22, height: 22 }} />
-          <Text style={styles.googleButtonText}>Iniciar sesión con Google</Text>
+        <TouchableOpacity style={styles.loginButton} onPress={handleLogin} disabled={loading}>
+          <Text style={styles.loginButtonText}>{loading ? "Ingresando..." : "Iniciar sesión"}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity onPress={() => navigation.navigate('Register')}>
@@ -202,27 +189,6 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 17,
     letterSpacing: 0.3,
-  },
-  googleButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#fff',
-    borderRadius: 10,
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    marginTop: 4,
-    marginBottom: 18,
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-    elevation: 1,
-    width: '100%',
-    justifyContent: 'center',
-  },
-  googleButtonText: {
-    color: '#222',
-    fontWeight: 'bold',
-    fontSize: 16,
-    marginLeft: 8,
   },
   link: {
     color: Colors.textSecondary,
